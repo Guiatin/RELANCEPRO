@@ -11,10 +11,16 @@ export default function ConfirmDialog({
   cancelLabel = 'Annuler',
   isLoading = false,
   error,
+  children,
   onConfirm,
   onCancel,
 }) {
   const headingRef = useRef(null);
+  const onCancelRef = useRef(onCancel);
+
+  useEffect(() => {
+    onCancelRef.current = onCancel;
+  }, [onCancel]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -22,12 +28,12 @@ export default function ConfirmDialog({
     headingRef.current?.focus();
 
     function handleKeyDown(event) {
-      if (event.key === 'Escape' && !isLoading) onCancel();
+      if (event.key === 'Escape' && !isLoading) onCancelRef.current();
     }
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, isLoading, onCancel]);
+  }, [open, isLoading]);
 
   if (!open) return null;
 
@@ -62,6 +68,8 @@ export default function ConfirmDialog({
             {description && <p className="mt-1 text-sm leading-6 text-muted">{description}</p>}
           </div>
         </div>
+
+        {children && <div className="mt-4">{children}</div>}
 
         {error && (
           <Alert variant="error" className="mt-4">
