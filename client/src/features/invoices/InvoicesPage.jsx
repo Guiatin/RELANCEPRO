@@ -9,6 +9,11 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx';
 import Select from '../../components/ui/Select.jsx';
 import { apiErrorMessage } from '../../lib/errors.js';
 import { formatAmount, formatDate } from '../../lib/format.js';
+import {
+  INVOICE_PAYMENT_STATUS_FILTER_OPTIONS,
+  INVOICE_PAYMENT_STATUS_LABELS,
+  INVOICE_PAYMENT_STATUS_VARIANTS,
+} from '../payments/schemas.js';
 import { deleteInvoice, listInvoices } from './api.js';
 import {
   INVOICE_STATUS_LABELS,
@@ -18,7 +23,7 @@ import {
 } from './schemas.js';
 
 const PAGE_SIZE = 20;
-const INITIAL_FILTERS = { reference: '', status: '', page: 1 };
+const INITIAL_FILTERS = { reference: '', status: '', payment_status: '', page: 1 };
 
 function InvoiceStatus({ invoice }) {
   return (
@@ -27,6 +32,11 @@ function InvoiceStatus({ invoice }) {
         {INVOICE_STATUS_LABELS[invoice.status] ?? invoice.status}
       </Badge>
       {isInvoiceOverdue(invoice) && <Badge variant="danger">En retard</Badge>}
+      {invoice.status === 'issued' && invoice.paymentStatus && (
+        <Badge variant={INVOICE_PAYMENT_STATUS_VARIANTS[invoice.paymentStatus] ?? 'neutral'}>
+          {INVOICE_PAYMENT_STATUS_LABELS[invoice.paymentStatus] ?? invoice.paymentStatus}
+        </Badge>
+      )}
     </span>
   );
 }
@@ -127,6 +137,7 @@ export default function InvoicesPage() {
     const params = { page: filters.page, limit: PAGE_SIZE };
     if (filters.reference) params.reference = filters.reference;
     if (filters.status) params.status = filters.status;
+    if (filters.payment_status) params.payment_status = filters.payment_status;
 
     listInvoices(params)
       .then((payload) => {
@@ -151,7 +162,7 @@ export default function InvoicesPage() {
 
   const total = meta?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const hasFilters = Boolean(filters.reference || filters.status);
+  const hasFilters = Boolean(filters.reference || filters.status || filters.payment_status);
 
   function applyFilter(field, value) {
     setLoading(true);
@@ -228,7 +239,7 @@ export default function InvoicesPage() {
       {flash && <Alert variant="success">{flash}</Alert>}
 
       <Card className="space-y-4">
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px_260px]">
           <div className="space-y-1.5">
             <label htmlFor="invoice-reference" className="block text-sm font-medium text-navy">
               Référence client
@@ -256,6 +267,14 @@ export default function InvoicesPage() {
             options={INVOICE_STATUS_OPTIONS}
             value={filters.status}
             onChange={(event) => applyFilter('status', event.target.value)}
+          />
+
+          <Select
+            id="invoice-payment-status-filter"
+            label="Paiement"
+            options={INVOICE_PAYMENT_STATUS_FILTER_OPTIONS}
+            value={filters.payment_status}
+            onChange={(event) => applyFilter('payment_status', event.target.value)}
           />
         </div>
 

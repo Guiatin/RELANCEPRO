@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Send,
   Trash2,
+  Wallet,
 } from 'lucide-react';
 import Alert from '../../components/ui/Alert.jsx';
 import Badge from '../../components/ui/Badge.jsx';
@@ -19,6 +20,16 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx';
 import Textarea from '../../components/ui/Textarea.jsx';
 import { apiErrorMessage } from '../../lib/errors.js';
 import { formatAmount, formatDate, formatDateTime, formatTaxRate } from '../../lib/format.js';
+import { listPayments } from '../payments/api.js';
+import RecordPaymentDialog from '../payments/RecordPaymentDialog.jsx';
+import VoidPaymentDialog from '../payments/VoidPaymentDialog.jsx';
+import {
+  INVOICE_PAYMENT_STATUS_LABELS,
+  INVOICE_PAYMENT_STATUS_VARIANTS,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_STATUS_VARIANTS,
+} from '../payments/schemas.js';
 import { cancelInvoice, deleteInvoice, getInvoice, issueInvoice } from './api.js';
 import {
   EXEMPTION_CODE_LABELS,
@@ -43,6 +54,11 @@ function StatusBadges({ invoice }) {
         {INVOICE_STATUS_LABELS[invoice.status] ?? invoice.status}
       </Badge>
       {isInvoiceOverdue(invoice) && <Badge variant="danger">En retard</Badge>}
+      {invoice.status === 'issued' && invoice.paymentStatus && (
+        <Badge variant={INVOICE_PAYMENT_STATUS_VARIANTS[invoice.paymentStatus] ?? 'neutral'}>
+          {INVOICE_PAYMENT_STATUS_LABELS[invoice.paymentStatus] ?? invoice.paymentStatus}
+        </Badge>
+      )}
     </span>
   );
 }
@@ -82,6 +98,10 @@ export default function InvoiceDetailPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState('');
+  const [payments, setPayments] = useState([]);
+  const [paymentsError, setPaymentsError] = useState('');
+  const [pendingPayment, setPendingPayment] = useState(false);
+  const [pendingVoidPayment, setPendingVoidPayment] = useState(null);
   const requestKey = `${id}:${reloadKey}`;
   const loading = request.key !== requestKey;
   const error = request.key === requestKey ? request.error : '';
@@ -119,8 +139,38 @@ export default function InvoiceDetailPage() {
     };
   }, [id, requestKey]);
 
+  useEffect(() => {
+    let active = true;
+
+    listPayments({ invoice_id: id, limit: 100 })
+      .then((payload) => {
+        if (!active) return;
+
+        setPayments(payload.data);
+        setPaymentsError('');
+      })
+      .catch((requestError) => {
+        if (!active) return;
+
+        setPaymentsError(
+          apiErrorMessage(requestError, 'Impossible de charger les paiements de cette facture.'),
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id, reloadKey]);
+
   function replaceInvoice(data) {
     setRequest({ key: requestKey, status: 'success', error: '', invoice: data });
+  }
+
+  function refreshAfterPayment(message) {
+    setPendingPayment(false);
+    setPendingVoidPayment(null);
+    setFlash(message);
+    setReloadKey((key) => key + 1);
   }
 
   async function issue() {
@@ -256,10 +306,18 @@ export default function InvoiceDetailPage() {
               )}
 
               {invoice.status === 'issued' && (
-                <Button variant="danger" onClick={() => setPendingCancel(true)}>
-                  <Ban className="size-4" aria-hidden="true" />
-                  Annuler
-                </Button>
+                <>
+                  {invoice.balanceDue > 0 && (
+                    <Button onClick={() => setPendingPayment(true)}>
+                      <Wallet className="size-4" aria-hidden="true" />
+                      Enregistrer un paiement
+                    </Button>
+                  )}
+                  <Button variant="danger" onClick={() => setPendingCancel(true)}>
+                    <Ban className="size-4" aria-hidden="true" />
+                    Annuler
+                  </Button>
+                </>
               )}
             </div>
           </div>
@@ -318,6 +376,18 @@ export default function InvoiceDetailPage() {
                   <dt className="text-navy">Total</dt>
                   <dd className="tabular-nums text-navy">{formatAmount(invoice.total)}</dd>
                 </div>
+                {invoice.status !== 'draft' && (
+                  <>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted">Payé</dt>
+                      <dd className="tabular-nums text-success">{formatAmount(invoice.paidTotal)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3 border-t border-line pt-2 font-semibold">
+                      <dt className="text-navy">Solde restant</dt>
+                      <dd className="tabular-nums text-navy">{formatAmount(invoice.balanceDue)}</dd>
+                    </div>
+                  </>
+                )}
               </dl>
             </Card>
           </div>
@@ -379,6 +449,88 @@ export default function InvoiceDetailPage() {
                 </tbody>
               </table>
             </div>
+          </Card>
+
+          <Card className="overflow-hidden p-0">
+            <div className="border-b border-line px-5 py-4">
+              <h2 className="text-lg font-bold text-navy">Paiements</h2>
+            </div>
+
+            {paymentsError && (
+              <div className="px-5 py-4">
+                <Alert variant="error">{paymentsError}</Alert>
+              </div>
+            )}
+
+            {!paymentsError && payments.length === 0 && (
+              <p className="px-5 py-6 text-sm text-muted">Aucun paiement enregistré.</p>
+            )}
+
+            {!paymentsError && payments.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-sm">
+                  <caption className="sr-only">Paiements de la facture</caption>
+                  <thead className="bg-app text-xs font-semibold uppercase tracking-wide text-muted">
+                    <tr>
+                      <th scope="col" className="px-4 py-3">
+                        Date
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Moyen
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Référence
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right">
+                        Montant
+                      </th>
+                      <th scope="col" className="px-4 py-3">
+                        Statut
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {payments.map((payment) => (
+                      <tr key={payment.id}>
+                        <td className="px-4 py-3 text-muted">{formatDateTime(payment.paidAt)}</td>
+                        <td className="px-4 py-3 text-navy">
+                          {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}
+                        </td>
+                        <td className="px-4 py-3 text-muted">{payment.reference ?? '—'}</td>
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums text-navy">
+                          {formatAmount(payment.amount)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge variant={PAYMENT_STATUS_VARIANTS[payment.status] ?? 'neutral'}>
+                            {PAYMENT_STATUS_LABELS[payment.status] ?? payment.status}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex justify-end">
+                            {payment.status === 'recorded' && invoice.status === 'issued' ? (
+                              <button
+                                type="button"
+                                onClick={() => setPendingVoidPayment(payment)}
+                                aria-label={`Annuler le paiement de ${formatAmount(payment.amount)}`}
+                                title="Annuler le paiement"
+                                className="grid size-11 place-items-center rounded-lg text-muted transition hover:bg-red-50 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
+                              >
+                                <Ban className="size-4" aria-hidden="true" />
+                              </button>
+                            ) : (
+                              <span className="text-xs text-muted">—</span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Card>
 
           {(invoice.notes || invoice.terms) && (
@@ -453,6 +605,22 @@ export default function InvoiceDetailPage() {
           setPendingDelete(false);
           setActionError('');
         }}
+      />
+
+      <RecordPaymentDialog
+        key={pendingPayment ? 'payment-open' : 'payment-closed'}
+        open={pendingPayment}
+        invoice={invoice}
+        onClose={() => setPendingPayment(false)}
+        onRecorded={() => refreshAfterPayment('Paiement enregistré.')}
+      />
+
+      <VoidPaymentDialog
+        key={pendingVoidPayment?.id ?? 'void-closed'}
+        open={Boolean(pendingVoidPayment)}
+        payment={pendingVoidPayment}
+        onClose={() => setPendingVoidPayment(null)}
+        onVoided={() => refreshAfterPayment('Paiement annulé.')}
       />
     </div>
   );

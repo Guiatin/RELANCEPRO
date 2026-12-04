@@ -30,7 +30,7 @@ const NAV_GROUPS = [
       { label: 'Produits & services', to: '/app/products', icon: Package },
       { label: 'Devis', to: '/app/quotes', icon: FileText },
       { label: 'Factures', to: '/app/invoices', icon: ReceiptText },
-      { label: 'Paiements', icon: CreditCard, soon: true },
+      { label: 'Paiements', to: '/app/payments', icon: CreditCard },
       { label: 'Relances', icon: BellRing, soon: true },
     ],
   },
@@ -53,6 +53,7 @@ const PAGE_TITLES = {
   '/app/quotes/nouveau': 'Nouveau devis',
   '/app/invoices': 'Factures',
   '/app/invoices/nouveau': 'Nouvelle facture',
+  '/app/payments': 'Paiements',
   '/app/parametres/securite': 'Sécurité du compte',
 };
 

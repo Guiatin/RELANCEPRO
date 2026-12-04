@@ -18,6 +18,7 @@ import QuoteFormPage from '../features/quotes/QuoteFormPage.jsx';
 import InvoicesPage from '../features/invoices/InvoicesPage.jsx';
 import InvoiceDetailPage from '../features/invoices/InvoiceDetailPage.jsx';
 import InvoiceFormPage from '../features/invoices/InvoiceFormPage.jsx';
+import PaymentsPage from '../features/payments/PaymentsPage.jsx';
 import SecurityPage from '../features/settings/SecurityPage.jsx';
 
 export const router = createBrowserRouter([
@@ -62,6 +63,7 @@ export const router = createBrowserRouter([
       { path: 'invoices/nouveau', element: <InvoiceFormPage /> },
       { path: 'invoices/:id', element: <InvoiceDetailPage /> },
       { path: 'invoices/:id/modifier', element: <InvoiceFormPage /> },
+      { path: 'payments', element: <PaymentsPage /> },
       { path: 'parametres', element: <Navigate to="/app/parametres/securite" replace /> },
       { path: 'parametres/securite', element: <SecurityPage /> },
     ],

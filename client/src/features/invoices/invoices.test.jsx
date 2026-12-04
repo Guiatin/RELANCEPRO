@@ -14,6 +14,7 @@ import {
   listInvoices,
 } from './api.js';
 import { listClients } from '../clients/api.js';
+import { listPayments } from '../payments/api.js';
 import { listProducts } from '../products/api.js';
 
 vi.mock('./api.js', () => ({
@@ -28,6 +29,11 @@ vi.mock('./api.js', () => ({
 
 vi.mock('../clients/api.js', () => ({ listClients: vi.fn() }));
 vi.mock('../products/api.js', () => ({ listProducts: vi.fn() }));
+vi.mock('../payments/api.js', () => ({
+  listPayments: vi.fn(),
+  createPayment: vi.fn(),
+  voidPayment: vi.fn(),
+}));
 
 const ITEM = {
   id: '1',
@@ -73,6 +79,9 @@ const INVOICE = {
   updatedAt: '2026-11-26T10:00:00.000Z',
   itemCount: 1,
   items: [ITEM],
+  paymentStatus: 'pending',
+  paidTotal: 0,
+  balanceDue: 2360,
 };
 
 const DRAFT = {
@@ -121,6 +130,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   listClients.mockResolvedValue({ data: [{ id: '5', name: 'Awa' }], meta: { total: 1 } });
   listProducts.mockResolvedValue({ data: [], meta: { total: 0 } });
+  listPayments.mockResolvedValue({ data: [], meta: { page: 1, limit: 100, total: 0 } });
 });
 
 describe('InvoicesPage', () => {
