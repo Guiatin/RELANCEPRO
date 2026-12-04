@@ -6,6 +6,7 @@ import {
   FileDown,
   Loader2,
   Pencil,
+  ReceiptText,
   RefreshCw,
   Send,
   Trash2,
@@ -18,7 +19,7 @@ import Card from '../../components/ui/Card.jsx';
 import ConfirmDialog from '../../components/ui/ConfirmDialog.jsx';
 import { apiErrorMessage } from '../../lib/errors.js';
 import { formatAmount, formatDate, formatDateTime, formatTaxRate } from '../../lib/format.js';
-import { changeQuoteStatus, deleteQuote, getQuote, markQuoteSent } from './api.js';
+import { changeQuoteStatus, convertQuote, deleteQuote, getQuote, markQuoteSent } from './api.js';
 import { EXEMPTION_CODE_LABELS, QUOTE_STATUS_LABELS, QUOTE_STATUS_VARIANTS } from './schemas.js';
 
 function DetailRow({ label, children }) {
@@ -69,6 +70,7 @@ export default function QuoteDetailPage() {
   const [flash, setFlash] = useState(location.state?.flash ?? '');
   const [pendingDelete, setPendingDelete] = useState(false);
   const [pendingSend, setPendingSend] = useState(false);
+  const [pendingConvert, setPendingConvert] = useState(false);
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState('');
   const requestKey = `${id}:${reloadKey}`;
@@ -138,6 +140,23 @@ export default function QuoteDetailPage() {
       setFlash(status === 'accepted' ? 'Devis accepté.' : 'Devis refusé.');
     } catch (requestError) {
       setActionError(apiErrorMessage(requestError, 'Impossible de changer le statut.'));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function convert() {
+    setBusy('convert');
+    setActionError('');
+
+    try {
+      const invoice = await convertQuote(id);
+      navigate(`/app/invoices/${invoice.id}`, {
+        replace: true,
+        state: { flash: 'Facture brouillon créée à partir du devis.' },
+      });
+    } catch (requestError) {
+      setActionError(apiErrorMessage(requestError, 'Impossible de convertir ce devis.'));
     } finally {
       setBusy('');
     }
@@ -250,6 +269,13 @@ export default function QuoteDetailPage() {
                     Refuser
                   </Button>
                 </>
+              )}
+
+              {(quote.status === 'sent' || quote.status === 'accepted') && (
+                <Button variant="secondary" onClick={() => setPendingConvert(true)}>
+                  <ReceiptText className="size-4" aria-hidden="true" />
+                  Convertir en facture
+                </Button>
               )}
             </div>
           </div>
@@ -385,6 +411,20 @@ export default function QuoteDetailPage() {
         onConfirm={sendQuote}
         onCancel={() => {
           setPendingSend(false);
+          setActionError('');
+        }}
+      />
+
+      <ConfirmDialog
+        open={pendingConvert}
+        title="Convertir ce devis en facture ?"
+        description="Une facture brouillon modifiable sera créée. Le devis passera au statut « converti »."
+        confirmLabel="Convertir"
+        isLoading={busy === 'convert'}
+        error={actionError}
+        onConfirm={convert}
+        onCancel={() => {
+          setPendingConvert(false);
           setActionError('');
         }}
       />

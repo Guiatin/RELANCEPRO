@@ -39,3 +39,9 @@ export async function changeQuoteStatus(id, status) {
 
   return response.data.data;
 }
+
+export async function convertQuote(id) {
+  const response = await api.post(`/quotes/${id}/convert`);
+
+  return response.data.data;
+}

@@ -298,3 +298,13 @@ export async function updateStatus(conn, companyId, quoteId, { status, acceptedA
 
   return result.affectedRows > 0;
 }
+
+export async function markConverted(conn, companyId, quoteId) {
+  const [result] = await conn.execute(
+    `UPDATE quotes SET status = 'converted', updated_at = UTC_TIMESTAMP()
+     WHERE company_id = ? AND id = ? AND status IN ('sent', 'accepted') AND deleted_at IS NULL`,
+    [companyId, quoteId],
+  );
+
+  return result.affectedRows > 0;
+}

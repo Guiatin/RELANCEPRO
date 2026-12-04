@@ -17,6 +17,7 @@ vi.mock('./api.js', () => ({
   deleteQuote: vi.fn(),
   markQuoteSent: vi.fn(),
   changeQuoteStatus: vi.fn(),
+  convertQuote: vi.fn(),
 }));
 
 vi.mock('../clients/api.js', () => ({ listClients: vi.fn() }));

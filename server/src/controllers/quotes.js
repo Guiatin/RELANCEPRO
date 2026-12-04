@@ -1,3 +1,4 @@
+import * as invoicesService from '../services/invoices.js';
 import * as quotesService from '../services/quotes.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
@@ -52,6 +53,12 @@ export const changeQuoteStatus = asyncHandler(async (req, res) => {
   const quote = await quotesService.changeQuoteStatus(req.params.id, req.body, context(req));
 
   res.status(200).json({ data: quote });
+});
+
+export const convertQuote = asyncHandler(async (req, res) => {
+  const invoice = await invoicesService.convertQuote(req.params.id, context(req));
+
+  res.status(201).json({ data: invoice });
 });
 
 export const getQuotePdf = asyncHandler(async (req, res) => {

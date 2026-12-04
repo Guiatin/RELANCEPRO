@@ -45,5 +45,11 @@ router.post(
   validate(quoteStatusSchema),
   quotesController.changeQuoteStatus,
 );
+router.post(
+  '/:id/convert',
+  csrfProtect,
+  validateParams(quoteIdParamSchema),
+  quotesController.convertQuote,
+);
 
 export default router;
