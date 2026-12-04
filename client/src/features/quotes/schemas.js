@@ -193,16 +193,45 @@ export function toQuotePayload(form) {
   };
 }
 
+const DECIMAL_SCALE = 100n;
+const RATE_SCALE = 10000n;
+
+function toScaledDecimal(value, decimals) {
+  const text = String(value ?? '').trim();
+  const match = /^(\d+)(?:\.(\d{0,2}))?$/.exec(text);
+
+  if (!match) return 0n;
+
+  const fraction = (match[2] ?? '').padEnd(decimals, '0');
+
+  return BigInt(match[1]) * 10n ** BigInt(decimals) + BigInt(fraction || '0');
+}
+
+function toInteger(value) {
+  const text = String(value ?? '').trim();
+
+  return /^\d+$/.test(text) ? BigInt(text) : 0n;
+}
+
+function roundHalfUp(numerator, denominator) {
+  return (numerator + denominator / 2n) / denominator;
+}
+
 export function previewLine(item) {
-  const quantity = Number(item.quantity) || 0;
-  const unitPrice = Number(item.unit_price) || 0;
-  const discountRate = Number(item.discount_rate) || 0;
-  const taxRate = Number(item.tax_rate) || 0;
+  const quantity = toScaledDecimal(item.quantity, 2);
+  const unitPrice = toInteger(item.unit_price);
+  const discountRate = toScaledDecimal(item.discount_rate, 2);
+  const taxRate = toScaledDecimal(item.tax_rate, 2);
 
-  const subtotal = Math.round(quantity * unitPrice);
-  const discount = Math.round((subtotal * discountRate) / 100);
+  const subtotal = roundHalfUp(quantity * unitPrice, DECIMAL_SCALE);
+  const discount = roundHalfUp(subtotal * discountRate, RATE_SCALE);
   const base = subtotal - discount;
-  const tax = Math.round((base * taxRate) / 100);
+  const tax = roundHalfUp(base * taxRate, RATE_SCALE);
 
-  return { subtotal, discount, tax, total: base + tax };
+  return {
+    subtotal: Number(subtotal),
+    discount: Number(discount),
+    tax: Number(tax),
+    total: Number(base + tax),
+  };
 }

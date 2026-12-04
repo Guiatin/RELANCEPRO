@@ -7,7 +7,7 @@ import Card from '../../components/ui/Card.jsx';
 import Input from '../../components/ui/Input.jsx';
 import Select from '../../components/ui/Select.jsx';
 import Textarea from '../../components/ui/Textarea.jsx';
-import QuoteLineItemsEditor from '../../components/domain/QuoteLineItemsEditor.jsx';
+import LineItemsEditor from '../../components/domain/LineItemsEditor.jsx';
 import { listClients } from '../clients/api.js';
 import { listProducts } from '../products/api.js';
 import { apiErrorMessage } from '../../lib/errors.js';
@@ -295,7 +295,7 @@ export default function QuoteFormPage() {
           </Card>
 
           <Card className="space-y-4">
-            <QuoteLineItemsEditor
+            <LineItemsEditor
               items={form.items}
               products={references.products}
               errors={errors.items}

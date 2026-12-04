@@ -9,7 +9,14 @@ import {
   previewLine,
 } from '../../features/quotes/schemas.js';
 
-export default function QuoteLineItemsEditor({ items, products, errors = {}, onChange }) {
+export default function LineItemsEditor({
+  items,
+  products,
+  errors = {},
+  onChange,
+  title = 'Lignes du devis',
+  emptyHint = 'Aucune ligne. Ajoutez au moins une ligne pour pouvoir envoyer le devis.',
+}) {
   function updateItem(index, field, value) {
     onChange(
       items.map((item, position) => (position === index ? { ...item, [field]: value } : item)),
@@ -53,7 +60,7 @@ export default function QuoteLineItemsEditor({ items, products, errors = {}, onC
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-navy">Lignes du devis</h2>
+        <h2 className="text-lg font-bold text-navy">{title}</h2>
         <Button variant="secondary" onClick={addItem}>
           <Plus className="size-4" aria-hidden="true" />
           Ajouter une ligne
@@ -62,7 +69,7 @@ export default function QuoteLineItemsEditor({ items, products, errors = {}, onC
 
       {items.length === 0 && (
         <p className="rounded-xl border border-dashed border-line bg-app px-4 py-6 text-center text-sm text-muted">
-          Aucune ligne. Ajoutez au moins une ligne pour pouvoir envoyer le devis.
+          {emptyHint}
         </p>
       )}
 
