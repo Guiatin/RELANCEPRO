@@ -10,6 +10,7 @@ import authRouter from './routes/auth.js';
 import clientsRouter from './routes/clients.js';
 import productsRouter from './routes/products.js';
 import quotesRouter from './routes/quotes.js';
+import invoicesRouter from './routes/invoices.js';
 import { globalLimiter } from './middlewares/rateLimit.js';
 import { notFound } from './middlewares/notFound.js';
 import { errorHandler } from './middlewares/errorHandler.js';
@@ -38,6 +39,7 @@ app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/clients', clientsRouter);
 app.use('/api/v1/products', productsRouter);
 app.use('/api/v1/quotes', quotesRouter);
+app.use('/api/v1/invoices', invoicesRouter);
 
 app.use(notFound);
 app.use(errorHandler);
