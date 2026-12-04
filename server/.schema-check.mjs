@@ -38,6 +38,7 @@ async function insert(sql, params) {
 }
 
 async function clean() {
+  await conn.query('DELETE FROM payments');
   await conn.query('DELETE FROM invoice_items');
   await conn.query('DELETE FROM invoices');
   await conn.query('DELETE FROM quote_items');
@@ -177,6 +178,30 @@ try {
   if (Number(items) === 1 && Number(itemsAfter) === 0)
     ok('invoice items cascade on invoice delete');
   else fail('invoice items cascade on invoice delete', `${items} -> ${itemsAfter}`);
+
+  const paymentInvoice = await insert(
+    'INSERT INTO invoices (company_id, client_id) VALUES (?, ?)',
+    [companyA, clientA],
+  );
+  await insert(
+    'INSERT INTO payments (company_id, invoice_id, amount, method, paid_at, recorded_by) VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), ?)',
+    [companyA, paymentInvoice, 1000, 'cash', userA],
+  );
+  ok('payment created for same-company invoice');
+
+  await expectError(
+    'cross-tenant invoice on payment rejected',
+    'INSERT INTO payments (company_id, invoice_id, amount, method, paid_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())',
+    [companyB, paymentInvoice, 1000, 'cash'],
+    1452,
+  );
+
+  await expectError(
+    'cross-tenant recorded_by on payment rejected',
+    'INSERT INTO payments (company_id, invoice_id, amount, method, paid_at, recorded_by) VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), ?)',
+    [companyA, paymentInvoice, 1000, 'cash', userB],
+    1452,
+  );
 
   const [columns] = await conn.query(
     "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'invoices'",
