@@ -29,7 +29,7 @@ const NAV_GROUPS = [
       { label: 'Clients', to: '/app/clients', icon: Users },
       { label: 'Produits & services', to: '/app/products', icon: Package },
       { label: 'Devis', to: '/app/quotes', icon: FileText },
-      { label: 'Factures', icon: ReceiptText, soon: true },
+      { label: 'Factures', to: '/app/invoices', icon: ReceiptText },
       { label: 'Paiements', icon: CreditCard, soon: true },
       { label: 'Relances', icon: BellRing, soon: true },
     ],
@@ -51,6 +51,8 @@ const PAGE_TITLES = {
   '/app/products/nouveau': 'Nouveau produit',
   '/app/quotes': 'Devis',
   '/app/quotes/nouveau': 'Nouveau devis',
+  '/app/invoices': 'Factures',
+  '/app/invoices/nouveau': 'Nouvelle facture',
   '/app/parametres/securite': 'Sécurité du compte',
 };
 
@@ -61,6 +63,8 @@ function pageTitle(pathname) {
   if (/^\/app\/products\/[^/]+$/.test(pathname)) return 'Fiche produit';
   if (/^\/app\/quotes\/[^/]+\/modifier$/.test(pathname)) return 'Modifier le devis';
   if (/^\/app\/quotes\/[^/]+$/.test(pathname)) return 'Fiche devis';
+  if (/^\/app\/invoices\/[^/]+\/modifier$/.test(pathname)) return 'Modifier la facture';
+  if (/^\/app\/invoices\/[^/]+$/.test(pathname)) return 'Fiche facture';
 
   return PAGE_TITLES[pathname] ?? 'Espace entreprise';
 }
