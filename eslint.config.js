@@ -34,7 +34,7 @@ export default [
     },
   },
   {
-    files: ['server/**/*.js', '*.config.js', 'eslint.config.js'],
+    files: ['server/**/*.{js,mjs}', '*.config.js', 'eslint.config.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
