@@ -1,3 +1,8 @@
+import { todayInOuagadougou } from '../utils/dates.js';
+
+const PAID_TOTAL_EXPR = `(SELECT COALESCE(SUM(p.amount), 0) FROM payments p
+  WHERE p.company_id = i.company_id AND p.invoice_id = i.id AND p.status = 'recorded')`;
+
 const INVOICE_SELECT = `
   SELECT i.id, i.company_id, i.client_id, i.quote_id, i.number, i.status, i.issue_date,
          i.due_date, i.subtotal, i.discount_total, i.tax_total, i.total, i.notes, i.terms,
@@ -5,7 +10,8 @@ const INVOICE_SELECT = `
          i.issued_at, i.cancelled_at, i.cancel_reason, i.created_at, i.updated_at, i.deleted_at,
          c.name AS client_name,
          (SELECT COUNT(*) FROM invoice_items ii
-           WHERE ii.company_id = i.company_id AND ii.invoice_id = i.id) AS item_count
+           WHERE ii.company_id = i.company_id AND ii.invoice_id = i.id) AS item_count,
+         ${PAID_TOTAL_EXPR} AS paid_total
   FROM invoices i
   JOIN clients c ON c.company_id = i.company_id AND c.id = i.client_id
 `;
@@ -46,7 +52,24 @@ function parseJson(value) {
   }
 }
 
+function derivePaymentStatus(status, total, paidTotal, dueDate) {
+  if (status === 'draft') return 'draft';
+  if (status === 'cancelled') return 'cancelled';
+
+  const balanceDue = total - paidTotal;
+
+  if (balanceDue <= 0) return 'paid';
+  if (dueDate && dueDate < todayInOuagadougou()) return 'overdue';
+  if (paidTotal > 0) return 'partial';
+
+  return 'pending';
+}
+
 function mapInvoice(row) {
+  const total = Number(row.total);
+  const paidTotal = Number(row.paid_total ?? 0);
+  const dueDate = toDateString(row.due_date);
+
   return {
     id: String(row.id),
     companyId: String(row.company_id),
@@ -55,12 +78,15 @@ function mapInvoice(row) {
     quoteId: row.quote_id === null ? null : String(row.quote_id),
     number: row.number ?? null,
     status: row.status,
+    paymentStatus: derivePaymentStatus(row.status, total, paidTotal, dueDate),
     issueDate: toDateString(row.issue_date),
-    dueDate: toDateString(row.due_date),
+    dueDate,
     subtotal: Number(row.subtotal),
     discountTotal: Number(row.discount_total),
     taxTotal: Number(row.tax_total),
-    total: Number(row.total),
+    total,
+    paidTotal,
+    balanceDue: total - paidTotal,
     notes: row.notes ?? null,
     terms: row.terms ?? null,
     clientReference: row.client_reference ?? null,
@@ -142,7 +168,29 @@ export async function findAllByCompany(conn, companyId, filters = {}) {
   }
 
   if (filters.overdue === true || filters.overdue === 'true') {
-    conditions.push("i.status = 'issued' AND i.due_date < UTC_DATE()");
+    conditions.push(
+      `i.status = 'issued' AND i.due_date < UTC_DATE() AND ${PAID_TOTAL_EXPR} < i.total`,
+    );
+  }
+
+  const paymentStatus =
+    filters.payment_status === 'unpaid' ? 'pending' : filters.payment_status;
+
+  if (paymentStatus === 'paid') {
+    conditions.push(`i.status = 'issued' AND ${PAID_TOTAL_EXPR} >= i.total`);
+  } else if (paymentStatus === 'partial') {
+    conditions.push(
+      `i.status = 'issued' AND ${PAID_TOTAL_EXPR} > 0 AND ${PAID_TOTAL_EXPR} < i.total`,
+    );
+  } else if (paymentStatus === 'pending') {
+    conditions.push(
+      `i.status = 'issued' AND ${PAID_TOTAL_EXPR} = 0
+       AND (i.due_date IS NULL OR i.due_date >= UTC_DATE())`,
+    );
+  } else if (paymentStatus === 'overdue') {
+    conditions.push(
+      `i.status = 'issued' AND ${PAID_TOTAL_EXPR} < i.total AND i.due_date < UTC_DATE()`,
+    );
   }
 
   const where = conditions.join(' AND ');
@@ -182,13 +230,15 @@ export async function findById(conn, companyId, invoiceId) {
 
 export async function lockById(conn, companyId, invoiceId) {
   const [rows] = await conn.execute(
-    `SELECT id, status FROM invoices
+    `SELECT id, status, total FROM invoices
      WHERE company_id = ? AND id = ? AND deleted_at IS NULL
      FOR UPDATE`,
     [companyId, invoiceId],
   );
 
-  return rows[0] ? { id: String(rows[0].id), status: rows[0].status } : null;
+  return rows[0]
+    ? { id: String(rows[0].id), status: rows[0].status, total: Number(rows[0].total) }
+    : null;
 }
 
 export async function findByQuoteId(conn, companyId, quoteId) {
