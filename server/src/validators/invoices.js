@@ -192,6 +192,11 @@ export const listInvoicesQuerySchema = z
     from: dateSchema.optional(),
     to: dateSchema.optional(),
     overdue: z.enum(['true', 'false']).optional(),
+    payment_status: z
+      .enum(['pending', 'unpaid', 'partial', 'paid', 'overdue'], {
+        message: 'Statut de paiement invalide.',
+      })
+      .optional(),
     page: z.coerce.number().int('Page invalide.').min(1, 'Page invalide.').optional(),
     limit: z.coerce
       .number()

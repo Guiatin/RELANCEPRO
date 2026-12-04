@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as invoicesController from '../controllers/invoices.js';
+import * as paymentsController from '../controllers/payments.js';
 import { requireActiveUser, requireAuth } from '../middlewares/auth.js';
 import { csrfProtect } from '../middlewares/csrf.js';
 import { validate, validateParams, validateQuery } from '../middlewares/validate.js';
@@ -10,6 +11,7 @@ import {
   listInvoicesQuerySchema,
   updateInvoiceSchema,
 } from '../validators/invoices.js';
+import { createPaymentSchema } from '../validators/payments.js';
 
 const router = Router();
 
@@ -44,6 +46,13 @@ router.post(
   validateParams(invoiceIdParamSchema),
   validate(cancelInvoiceSchema),
   invoicesController.cancelInvoice,
+);
+router.post(
+  '/:id/payments',
+  csrfProtect,
+  validateParams(invoiceIdParamSchema),
+  validate(createPaymentSchema),
+  paymentsController.recordPayment,
 );
 
 export default router;
